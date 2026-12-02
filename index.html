@@ -165,17 +165,26 @@
     <!-- Layout Utama SPA -->
     <div class="flex min-h-screen">
         
-        <!-- SIDEBAR DESKTOP -->
-        <aside class="hidden lg:flex lg:flex-col lg:w-68 lg:fixed lg:inset-y-0 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700/80 z-30">
+        <!-- AREA SENSOR HOVER TEPI KIRI & OVERLAY SIDEBAR (DESKTOP) -->
+        <div id="sidebarHoverZone" class="hidden lg:block fixed inset-y-0 left-0 w-4 z-40" onmouseenter="showDesktopSidebar()"></div>
+        <div id="sidebarBackdrop" onclick="hideDesktopSidebar()" class="hidden fixed inset-0 bg-slate-900/25 backdrop-blur-[1px] z-20 transition-opacity"></div>
+
+        <!-- SIDEBAR DESKTOP (AUTO-HIDE / SLIDE-OUT) -->
+        <aside id="desktopSidebar" onmouseleave="handleSidebarMouseLeave()" class="hidden lg:flex lg:flex-col w-64 fixed inset-y-0 left-0 -translate-x-full bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700/80 shadow-2xl z-30 transition-transform duration-300 ease-in-out">
             <!-- Brand Header -->
-            <div class="flex items-center gap-3 px-6 h-20 border-b border-slate-100 dark:border-slate-700/80">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-lg shadow-md shadow-emerald-500/20">
-                    <i class="fa-solid fa-house-chimney-user"></i>
+            <div class="flex items-center justify-between gap-2 px-5 h-20 border-b border-slate-100 dark:border-slate-700/80">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-lg shadow-md shadow-emerald-500/20 shrink-0">
+                        <i class="fa-solid fa-house-chimney-user"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white block leading-none truncate">Dompet<span class="text-emerald-600 dark:text-emerald-400">Keluarga</span></span>
+                        <span class="text-[11px] font-medium text-slate-400 mt-1 block truncate">Keuangan Rumah Tangga</span>
+                    </div>
                 </div>
-                <div>
-                    <span class="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white block leading-none">Dompet<span class="text-emerald-600 dark:text-emerald-400">Keluarga</span></span>
-                    <span class="text-[11px] font-medium text-slate-400 mt-1 block">Keuangan Rumah Tangga</span>
-                </div>
+                <button onclick="togglePinSidebar()" id="pinSidebarBtn" title="Sematkan / Kunci Sidebar" class="w-8 h-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition shrink-0">
+                    <i class="fa-solid fa-thumbtack text-xs"></i>
+                </button>
             </div>
 
             <!-- Kartu Profil Keluarga Mini di Sidebar Desktop -->
@@ -242,7 +251,7 @@
         </aside>
 
         <!-- KONTEN UTAMA -->
-        <div class="flex-1 lg:pl-68 flex flex-col min-w-0 pb-24 lg:pb-8">
+        <div id="mainContentWrapper" class="flex-1 flex flex-col min-w-0 pb-24 lg:pb-8 transition-all duration-300">
             
             <!-- TOP HEADER BAR -->
             <header class="sticky top-0 z-20 bg-white/85 dark:bg-slate-800/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-700/80 px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
@@ -261,10 +270,15 @@
                     </div>
                 </div>
 
-                <!-- Judul Halaman Desktop -->
-                <div class="hidden lg:block">
-                    <h1 id="desktopPageTitle" class="text-xl font-bold text-slate-900 dark:text-white">Dasbor Keuangan Keluarga</h1>
-                    <p id="desktopPageSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Pantau arus kas, anggaran, dan tabungan bersama secara real-time</p>
+                <!-- Tombol Toggle Sidebar & Judul Halaman Desktop -->
+                <div class="hidden lg:flex items-center gap-3.5">
+                    <button onclick="toggleDesktopSidebar()" title="Buka / Sembunyikan Menu Sidebar" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-600 dark:bg-slate-700/80 dark:hover:bg-slate-700 dark:text-slate-200 flex items-center justify-center transition">
+                        <i class="fa-solid fa-bars text-base"></i>
+                    </button>
+                    <div>
+                        <h1 id="desktopPageTitle" class="text-xl font-bold text-slate-900 dark:text-white">Dasbor Keuangan Keluarga</h1>
+                        <p id="desktopPageSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Arahkan kursor ke tepi kiri atau klik tombol menu untuk navigasi</p>
+                    </div>
                 </div>
 
                 <!-- Kontrol Global -->
@@ -1166,351 +1180,73 @@
         }
 
         // -----------------------------------------------------------------
-        // MANAJEMEN RUANG KELUARGA (MULTI-TENANT ISOLATION) & PIN
+        // NAVIGASI SPA, AUTO-HIDE SIDEBAR & TEMA GELAP
         // -----------------------------------------------------------------
-        function loadLocalSession() {
-            state.roomId = localStorage.getItem('dk_room_id') || '';
-            state.pinCode = localStorage.getItem('dk_pin_code') || '';
-            try {
-                const saved = localStorage.getItem(`dk_profile_${state.roomId}`);
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    state.familyProfile = {
-                        name: parsed.name || 'Keluarga Bahagia',
-                        motto: parsed.motto || 'Mengelola rezeki dengan bijak untuk masa depan bersama',
-                        photo: parsed.photo || ''
-                    };
-                }
-            } catch (e) {}
-            updateRoomCodeBadges();
-            renderFamilyProfileUI();
-        }
+        let isSidebarPinned = false;
 
-        function saveLocalSession() {
-            if (state.roomId) localStorage.setItem('dk_room_id', state.roomId);
-            localStorage.setItem('dk_pin_code', state.pinCode || '');
-            try {
-                localStorage.setItem(`dk_profile_${state.roomId}`, JSON.stringify(state.familyProfile));
-            } catch (e) {}
-            updateRoomCodeBadges();
-        }
-
-        function updateRoomCodeBadges() {
-            const code = state.roomId || 'KEL-00000';
-            ['sidebarRoomCodeBadge', 'dashRoomCodeText', 'pageRoomCodeDisplay'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.textContent = id === 'sidebarRoomCodeBadge' ? `ID: ${code}` : code;
-            });
-
-            const pinStatusEl = document.getElementById('pinStatusDescription');
-            const pinBtnEl = document.getElementById('pinActionBtnText');
-            if (pinStatusEl && pinBtnEl) {
-                if (state.pinCode) {
-                    pinStatusEl.textContent = 'Status PIN: AKTIF (Aplikasi terkunci dengan 4 digit PIN saat dibuka).';
-                    pinBtnEl.textContent = 'Ubah / Hapus PIN';
-                } else {
-                    pinStatusEl.textContent = 'Status PIN: Nonaktif. Lindungi catatan keuangan keluarga dengan 4 digit PIN.';
-                    pinBtnEl.textContent = 'Atur PIN Keamanan';
-                }
-            }
-        }
-
-        window.copyRoomCode = function() {
-            if (!state.roomId) return;
-            navigator.clipboard?.writeText(state.roomId).then(() => {
-                showToast(`Kode "${state.roomId}" disalin! Bagikan ke anggota keluarga.`);
-            }).catch(() => {
-                showToast(`Kode Ruang Keluarga Anda: ${state.roomId}`);
-            });
-        };
-
-        window.switchRoomSetupTab = function(tab) {
-            const createForm = document.getElementById('createRoomForm');
-            const joinForm = document.getElementById('joinRoomForm');
-            const createBtn = document.getElementById('tabCreateRoomBtn');
-            const joinBtn = document.getElementById('tabJoinRoomBtn');
-
-            if (tab === 'create') {
-                createForm.classList.remove('hidden');
-                joinForm.classList.add('hidden');
-                createBtn.className = 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-xs transition';
-                joinBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition';
-            } else {
-                createForm.classList.add('hidden');
-                joinForm.classList.remove('hidden');
-                joinBtn.className = 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs transition';
-                createBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition';
+        window.showDesktopSidebar = function() {
+            const sidebar = document.getElementById('desktopSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar) return;
+            sidebar.classList.remove('-translate-x-full');
+            if (!isSidebarPinned && backdrop) {
+                backdrop.classList.remove('hidden');
             }
         };
 
-        window.openSwitchRoomModal = function() {
-            const overlay = document.getElementById('roomSetupOverlay');
-            overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
+        window.hideDesktopSidebar = function() {
+            if (isSidebarPinned) return;
+            const sidebar = document.getElementById('desktopSidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (!sidebar) return;
+            sidebar.classList.add('-translate-x-full');
+            if (backdrop) backdrop.classList.add('hidden');
         };
 
-        document.getElementById('createRoomForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const famName = document.getElementById('setupFamilyName').value.trim() || 'Keluarga Bahagia';
-            const pin = document.getElementById('setupFamilyPin').value.trim();
-
-            state.roomId = generateRoomCode();
-            state.pinCode = pin.length === 4 ? pin : '';
-            state.familyProfile.name = famName;
-            saveLocalSession();
-            renderFamilyProfileUI();
-
-            document.getElementById('roomSetupOverlay').classList.add('hidden');
-            document.getElementById('roomSetupOverlay').classList.remove('flex');
-
-            if (!state.isOfflineDemo && state.db && state.user) {
-                const profileRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_profile`, 'info');
-                await setDoc(profileRef, { ...state.familyProfile, updatedAt: Date.now() }).catch(() => {});
-                setupRealtimeListeners();
-            } else {
-                loadFallbackDemoData();
+        window.handleSidebarMouseLeave = function() {
+            if (!isSidebarPinned) {
+                hideDesktopSidebar();
             }
-            showToast(`Ruang "${famName}" (${state.roomId}) siap digunakan!`);
-        });
-
-        document.getElementById('joinRoomForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
-            if (!code) return;
-
-            state.roomId = code;
-            state.pinCode = '';
-            saveLocalSession();
-
-            document.getElementById('roomSetupOverlay').classList.add('hidden');
-            document.getElementById('roomSetupOverlay').classList.remove('flex');
-
-            if (!state.isOfflineDemo && state.db && state.user) {
-                setupRealtimeListeners();
-            } else {
-                loadFallbackDemoData();
-            }
-            showToast(`Terhubung ke Ruang Keluarga ${code}!`);
-        });
-
-        // PIN Security Logic
-        window.openSetPinModal = function() {
-            document.getElementById('newPinInput').value = state.pinCode || '';
-            openModal('setPinModal');
         };
 
-        document.getElementById('setPinForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const val = document.getElementById('newPinInput').value.trim();
-            if (val && !/^\d{4}$/.test(val)) {
-                showToast('PIN harus terdiri dari 4 digit angka!', 'error');
-                return;
-            }
-            state.pinCode = val;
-            saveLocalSession();
-            closeModal('setPinModal');
-            showToast(val ? 'PIN keamanan 4 digit diaktifkan!' : 'PIN keamanan dinonaktifkan.');
-        });
-
-        document.getElementById('unlockPinForm').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const entered = document.getElementById('unlockPinInput').value.trim();
-            if (entered === state.pinCode) {
-                document.getElementById('pinLockOverlay').classList.add('hidden');
-                document.getElementById('pinLockOverlay').classList.remove('flex');
-                document.getElementById('unlockPinInput').value = '';
-                showToast('Brankas berhasil dibuka');
+        window.toggleDesktopSidebar = function() {
+            const sidebar = document.getElementById('desktopSidebar');
+            if (!sidebar) return;
+            if (sidebar.classList.contains('-translate-x-full')) {
+                showDesktopSidebar();
             } else {
-                showToast('PIN salah! Silakan coba lagi.', 'error');
-                document.getElementById('unlockPinInput').value = '';
+                isSidebarPinned = false;
+                updatePinButtonUI();
+                document.getElementById('mainContentWrapper')?.classList.remove('lg:pl-64');
+                hideDesktopSidebar();
             }
-        });
+        };
 
-        // -----------------------------------------------------------------
-        // INISIALISASI APLIKASI & FIREBASE
-        // -----------------------------------------------------------------
-        async function initApp() {
-            loadLocalSession();
-
-            const monthInput = document.getElementById('globalMonthFilter');
-            monthInput.value = state.selectedMonth;
-            monthInput.addEventListener('change', (e) => {
-                state.selectedMonth = e.target.value;
-                renderAll();
-            });
-
-            bindRupiahFormatter('txAmountDisplay');
-            bindRupiahFormatter('budgetLimitDisplay');
-            bindRupiahFormatter('goalTargetDisplay');
-            bindRupiahFormatter('goalCurrentDisplay');
-            bindRupiahFormatter('depositAmountDisplay');
-
-            populateFilterCategories();
-            updateCategoryOptions();
-            populateBudgetCategories();
-
-            try {
-                if (typeof __firebase_config === 'undefined') {
-                    throw new Error("Mode lokal");
-                }
-
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                state.db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                state.user = auth.currentUser;
-                hideLoading();
-
-                if (!state.roomId) {
-                    openSwitchRoomModal();
-                } else {
-                    if (state.pinCode) {
-                        document.getElementById('pinLockFamilyTitle').textContent = `Brankas ${state.familyProfile.name}`;
-                        const lockEl = document.getElementById('pinLockOverlay');
-                        lockEl.classList.remove('hidden');
-                        lockEl.classList.add('flex');
-                    }
-                    setupRealtimeListeners();
-                }
-            } catch (err) {
-                state.isOfflineDemo = true;
-                hideLoading();
-                if (!state.roomId) {
-                    openSwitchRoomModal();
-                } else {
-                    if (state.pinCode) {
-                        const lockEl = document.getElementById('pinLockOverlay');
-                        lockEl.classList.remove('hidden');
-                        lockEl.classList.add('flex');
-                    }
-                    loadFallbackDemoData();
-                }
+        window.togglePinSidebar = function() {
+            isSidebarPinned = !isSidebarPinned;
+            updatePinButtonUI();
+            const wrapper = document.getElementById('mainContentWrapper');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (isSidebarPinned) {
+                showDesktopSidebar();
+                wrapper?.classList.add('lg:pl-64');
+                backdrop?.classList.add('hidden');
+                showToast('Sidebar disematkan tetap terbuka');
+            } else {
+                wrapper?.classList.remove('lg:pl-64');
+                hideDesktopSidebar();
+                showToast('Mode sembunyi otomatis aktif');
             }
+        };
+
+        function updatePinButtonUI() {
+            const btn = document.getElementById('pinSidebarBtn');
+            if (!btn) return;
+            btn.className = isSidebarPinned
+                ? 'w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 flex items-center justify-center transition shrink-0'
+                : 'w-8 h-8 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition shrink-0';
         }
 
-        function clearActiveListeners() {
-            state.unsubscribers.forEach(unsub => {
-                try { unsub(); } catch (e) {}
-            });
-            state.unsubscribers = [];
-        }
-
-        function getRoomCollection(suffix) {
-            return collection(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_${suffix}`);
-        }
-
-        function setupRealtimeListeners() {
-            if (!state.user || !state.db || !state.roomId) return;
-            clearActiveListeners();
-
-            // 1. Transaksi
-            const unsubTx = onSnapshot(getRoomCollection('transactions'), (snapshot) => {
-                state.transactions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                state.transactions.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
-                renderAll();
-            }, () => {});
-            state.unsubscribers.push(unsubTx);
-
-            // 2. Anggota Keluarga
-            const membersCol = getRoomCollection('members');
-            const unsubMembers = onSnapshot(membersCol, async (snapshot) => {
-                if (snapshot.empty) {
-                    const defaults = [
-                        { name: 'Ayah', role: 'Kepala Keluarga', colorIdx: 0 },
-                        { name: 'Ibu', role: 'Pengelola Rumah Tangga', colorIdx: 1 },
-                        { name: 'Anak', role: 'Anggota', colorIdx: 2 }
-                    ];
-                    for (const m of defaults) {
-                        await addDoc(membersCol, m);
-                    }
-                    return;
-                }
-                state.members = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderMemberUI();
-                renderAll();
-            }, () => {});
-            state.unsubscribers.push(unsubMembers);
-
-            // 3. Anggaran
-            const unsubBudgets = onSnapshot(getRoomCollection('budgets'), (snapshot) => {
-                const map = {};
-                snapshot.docs.forEach(d => {
-                    const data = d.data();
-                    if (data.category) map[data.category] = Number(data.limit) || 0;
-                });
-                state.budgets = map;
-                renderAll();
-            }, () => {});
-            state.unsubscribers.push(unsubBudgets);
-
-            // 4. Target Tabungan
-            const unsubGoals = onSnapshot(getRoomCollection('goals'), (snapshot) => {
-                state.goals = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderAll();
-            }, () => {});
-            state.unsubscribers.push(unsubGoals);
-
-            // 5. Profil Keluarga
-            const profileDoc = doc(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_profile`, 'info');
-            const unsubProfile = onSnapshot(profileDoc, (docSnap) => {
-                if (docSnap.exists()) {
-                    const data = docSnap.data();
-                    state.familyProfile = {
-                        name: data.name || state.familyProfile.name,
-                        motto: data.motto || state.familyProfile.motto,
-                        photo: data.photo || ''
-                    };
-                    saveLocalSession();
-                    renderFamilyProfileUI();
-                }
-            }, () => {});
-            state.unsubscribers.push(unsubProfile);
-        }
-
-        function loadFallbackDemoData() {
-            const today = new Date().toISOString().slice(0, 10);
-            state.members = [
-                { id: 'm1', name: 'Ayah', role: 'Kepala Keluarga', colorIdx: 0 },
-                { id: 'm2', name: 'Ibu', role: 'Pengelola Rumah Tangga', colorIdx: 1 },
-                { id: 'm3', name: 'Anak', role: 'Anggota', colorIdx: 2 }
-            ];
-            state.transactions = [
-                { id: 't1', type: 'income', amount: 12500000, category: 'Gaji Bulanan', member: 'Ayah', date: today, note: 'Gaji bulanan kantor' },
-                { id: 't2', type: 'income', amount: 4500000, category: 'Usaha / Sampingan', member: 'Ibu', date: today, note: 'Hasil penjualan online' },
-                { id: 't3', type: 'expense', amount: 2350000, category: 'Belanja Bulanan', member: 'Ibu', date: today, note: 'Belanja kebutuhan dapur & sembako' },
-                { id: 't4', type: 'expense', amount: 850000, category: 'Tagihan & Listrik', member: 'Ayah', date: today, note: 'Token listrik & internet WiFi' }
-            ];
-            state.budgets = {
-                'Belanja Bulanan': 3500000,
-                'Tagihan & Listrik': 1200000,
-                'Pendidikan Anak': 2000000
-            };
-            state.goals = [
-                { id: 'g1', title: 'Dana Darurat Keluarga', target: 50000000, current: 18500000 },
-                { id: 'g2', title: 'Pendidikan Kuliah Anak', target: 100000000, current: 32000000 }
-            ];
-            renderMemberUI();
-            renderAll();
-        }
-
-        function hideLoading() {
-            const overlay = document.getElementById('loadingOverlay');
-            if (overlay) {
-                overlay.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => overlay.remove(), 350);
-            }
-        }
-
-        // -----------------------------------------------------------------
-        // NAVIGASI SPA & TEMA GELAP
-        // -----------------------------------------------------------------
         window.navigateTo = function(pageId) {
             state.currentPage = pageId;
             document.querySelectorAll('.page-section').forEach(sec => sec.classList.add('hidden'));
@@ -1542,6 +1278,10 @@
                     ? 'nav-btn-mobile flex flex-col items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold'
                     : 'nav-btn-mobile flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 font-medium';
             });
+
+            if (!isSidebarPinned) {
+                hideDesktopSidebar();
+            }
 
             window.scrollTo({ top: 0, behavior: 'smooth' });
             renderAll();
@@ -2580,6 +2320,368 @@
             const { outcome } = await deferredInstallPrompt.userChoice;
             if (outcome === 'accepted') deferredInstallPrompt = null;
         };
+
+        // -----------------------------------------------------------------
+        // MANAJEMEN RUANG KELUARGA, PIN KEAMANAN & INISIALISASI FIREBASE
+        // -----------------------------------------------------------------
+        const LOCAL_STORAGE_KEY = 'dompet_keluarga_session_v2';
+
+        function getRoomCollection(colName) {
+            return collection(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_${colName}`);
+        }
+
+        function saveLocalSession() {
+            try {
+                const payload = {
+                    roomId: state.roomId,
+                    pinCode: state.pinCode,
+                    familyProfile: state.familyProfile,
+                    transactions: state.transactions,
+                    members: state.members,
+                    budgets: state.budgets,
+                    goals: state.goals
+                };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+            } catch (e) {}
+        }
+
+        function loadLocalSession() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.roomId) {
+                    state.roomId = parsed.roomId;
+                    state.pinCode = parsed.pinCode || '';
+                    if (parsed.familyProfile) state.familyProfile = parsed.familyProfile;
+                    if (Array.isArray(parsed.transactions)) state.transactions = parsed.transactions;
+                    if (Array.isArray(parsed.members) && parsed.members.length > 0) state.members = parsed.members;
+                    if (parsed.budgets) state.budgets = parsed.budgets;
+                    if (Array.isArray(parsed.goals)) state.goals = parsed.goals;
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function seedDemoDataIfEmpty() {
+            if (state.members.length === 0) {
+                state.members = [
+                    { id: 'm1', name: 'Ayah', role: 'Kepala Keluarga', colorIdx: 0 },
+                    { id: 'm2', name: 'Ibu', role: 'Bendahara Keluarga', colorIdx: 1 },
+                    { id: 'm3', name: 'Anak', role: 'Anggota', colorIdx: 2 }
+                ];
+            }
+            if (state.transactions.length === 0 && state.isOfflineDemo) {
+                const ym = state.selectedMonth;
+                state.transactions = [
+                    { id: 't1', type: 'income', amount: 12500000, category: 'Gaji Bulanan', member: 'Ayah', date: `${ym}-01`, note: 'Gaji Bulanan Utama' },
+                    { id: 't2', type: 'income', amount: 4500000, category: 'Usaha / Sampingan', member: 'Ibu', date: `${ym}-05`, note: 'Hasil Usaha Online' },
+                    { id: 't3', type: 'expense', amount: 2350000, category: 'Belanja Bulanan', member: 'Ibu', date: `${ym}-06`, note: 'Belanja Kebutuhan Dapur & Sembako' },
+                    { id: 't4', type: 'expense', amount: 850000, category: 'Tagihan & Listrik', member: 'Ayah', date: `${ym}-10`, note: 'Token Listrik, Air & Internet Rumah' }
+                ];
+                state.budgets = {
+                    'Belanja Bulanan': 3500000,
+                    'Tagihan & Listrik': 1200000,
+                    'Makanan & Minuman': 1500000
+                };
+                state.goals = [
+                    { id: 'g1', title: 'Dana Darurat Keluarga', target: 50000000, current: 18500000 },
+                    { id: 'g2', title: 'Tabungan Pendidikan Anak', target: 30000000, current: 9000000 }
+                ];
+            }
+        }
+
+        function updateRoomAndPinUI() {
+            const code = state.roomId || 'KEL-00000';
+            ['sidebarRoomCodeBadge', 'dashRoomCodeText', 'pageRoomCodeDisplay'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = id === 'sidebarRoomCodeBadge' ? `ID: ${code}` : code;
+            });
+
+            const pinDesc = document.getElementById('pinStatusDescription');
+            const pinBtn = document.getElementById('pinActionBtnText');
+            if (state.pinCode) {
+                if (pinDesc) pinDesc.textContent = 'Status: PIN Keamanan 4 digit AKTIF melindungi brankas keluarga Anda.';
+                if (pinBtn) pinBtn.textContent = 'Ubah / Matikan PIN';
+            } else {
+                if (pinDesc) pinDesc.textContent = 'Status: PIN belum diaktifkan. Atur 4 digit PIN untuk keamanan ekstra.';
+                if (pinBtn) pinBtn.textContent = 'Atur PIN Keamanan';
+            }
+        }
+
+        window.copyRoomCode = function() {
+            const code = state.roomId || '';
+            if (!code) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`Kode Keluarga "${code}" berhasil disalin!`);
+        };
+
+        window.switchRoomSetupTab = function(tab) {
+            const createForm = document.getElementById('createRoomForm');
+            const joinForm = document.getElementById('joinRoomForm');
+            const createBtn = document.getElementById('tabCreateRoomBtn');
+            const joinBtn = document.getElementById('tabJoinRoomBtn');
+
+            if (tab === 'create') {
+                createForm.classList.remove('hidden');
+                joinForm.classList.add('hidden');
+                createBtn.className = 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 shadow-xs transition';
+                joinBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition';
+            } else {
+                createForm.classList.add('hidden');
+                joinForm.classList.remove('hidden');
+                joinBtn.className = 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-xs transition';
+                createBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition';
+            }
+        };
+
+        window.openSwitchRoomModal = function() {
+            const overlay = document.getElementById('roomSetupOverlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        };
+
+        window.openSetPinModal = function() {
+            document.getElementById('newPinInput').value = state.pinCode || '';
+            openModal('setPinModal');
+        };
+
+        document.getElementById('setPinForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const val = document.getElementById('newPinInput').value.trim();
+            if (val && !/^\d{4}$/.test(val)) {
+                showToast('PIN harus berupa 4 digit angka!', 'error');
+                return;
+            }
+            state.pinCode = val;
+            saveLocalSession();
+            updateRoomAndPinUI();
+            closeModal('setPinModal');
+            showToast(val ? 'PIN Keamanan 4 digit diaktifkan!' : 'PIN Keamanan dinonaktifkan');
+        });
+
+        document.getElementById('unlockPinForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const entered = document.getElementById('unlockPinInput').value.trim();
+            if (entered === state.pinCode) {
+                document.getElementById('pinLockOverlay').classList.add('hidden');
+                document.getElementById('pinLockOverlay').classList.remove('flex');
+                document.getElementById('unlockPinInput').value = '';
+                showToast('Brankas keluarga terbuka!');
+            } else {
+                showToast('PIN salah! Silakan coba lagi.', 'error');
+                document.getElementById('unlockPinInput').value = '';
+            }
+        });
+
+        document.getElementById('createRoomForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const famName = document.getElementById('setupFamilyName').value.trim() || 'Keluarga Bahagia';
+            const famPin = document.getElementById('setupFamilyPin').value.trim();
+            if (famPin && !/^\d{4}$/.test(famPin)) {
+                showToast('PIN harus 4 digit angka atau kosongkan!', 'error');
+                return;
+            }
+
+            state.roomId = generateRoomCode();
+            state.pinCode = famPin;
+            state.familyProfile.name = famName;
+            state.transactions = [];
+            state.members = [];
+            state.budgets = {};
+            state.goals = [];
+
+            seedDemoDataIfEmpty();
+            saveLocalSession();
+
+            document.getElementById('roomSetupOverlay').classList.add('hidden');
+            document.getElementById('roomSetupOverlay').classList.remove('flex');
+
+            updateRoomAndPinUI();
+            renderFamilyProfileUI();
+            renderMemberUI();
+            renderAll();
+
+            if (!state.isOfflineDemo && state.db && state.user) {
+                await attachFirestoreRoomListeners();
+                const profileRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_profile`, 'info');
+                await setDoc(profileRef, { ...state.familyProfile, updatedAt: Date.now() });
+                for (const m of state.members) {
+                    await addDoc(getRoomCollection('members'), { name: m.name, role: m.role, colorIdx: m.colorIdx });
+                }
+            }
+            showToast(`Ruang ${state.roomId} siap digunakan!`);
+        });
+
+        document.getElementById('joinRoomForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const code = document.getElementById('joinRoomCodeInput').value.trim().toUpperCase();
+            if (!code) return;
+
+            state.roomId = code;
+            state.pinCode = '';
+            state.transactions = [];
+            state.members = [];
+            state.budgets = {};
+            state.goals = [];
+
+            seedDemoDataIfEmpty();
+            saveLocalSession();
+
+            document.getElementById('roomSetupOverlay').classList.add('hidden');
+            document.getElementById('roomSetupOverlay').classList.remove('flex');
+
+            updateRoomAndPinUI();
+            renderFamilyProfileUI();
+            renderMemberUI();
+            renderAll();
+
+            if (!state.isOfflineDemo && state.db && state.user) {
+                await attachFirestoreRoomListeners();
+            }
+            showToast(`Terhubung ke Ruang Keluarga ${code}`);
+        });
+
+        async function attachFirestoreRoomListeners() {
+            state.unsubscribers.forEach(unsub => { try { unsub(); } catch (e) {} });
+            state.unsubscribers = [];
+            if (!state.db || !state.user || !state.roomId) return;
+
+            const profileRef = doc(state.db, 'artifacts', state.appId, 'public', 'data', `room_${state.roomId}_profile`, 'info');
+            state.unsubscribers.push(onSnapshot(profileRef, (snap) => {
+                if (snap.exists()) {
+                    state.familyProfile = { ...state.familyProfile, ...snap.data() };
+                    saveLocalSession();
+                    renderFamilyProfileUI();
+                }
+            }, () => {}));
+
+            state.unsubscribers.push(onSnapshot(getRoomCollection('transactions'), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+                state.transactions = list;
+                saveLocalSession();
+                renderAll();
+            }, () => {}));
+
+            state.unsubscribers.push(onSnapshot(getRoomCollection('members'), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                if (list.length > 0) {
+                    state.members = list;
+                    saveLocalSession();
+                    renderMemberUI();
+                    renderAll();
+                }
+            }, () => {}));
+
+            state.unsubscribers.push(onSnapshot(getRoomCollection('budgets'), (snap) => {
+                const map = {};
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (data.category) map[data.category] = Number(data.limit) || 0;
+                });
+                state.budgets = map;
+                saveLocalSession();
+                renderAll();
+            }, () => {}));
+
+            state.unsubscribers.push(onSnapshot(getRoomCollection('goals'), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                state.goals = list;
+                saveLocalSession();
+                renderAll();
+            }, () => {}));
+        }
+
+        async function initApp() {
+            const monthInput = document.getElementById('globalMonthFilter');
+            if (monthInput) {
+                monthInput.value = state.selectedMonth;
+                monthInput.addEventListener('change', (e) => {
+                    if (e.target.value) {
+                        state.selectedMonth = e.target.value;
+                        renderAll();
+                    }
+                });
+            }
+
+            bindRupiahFormatter('txAmountDisplay');
+            bindRupiahFormatter('budgetLimitDisplay');
+            bindRupiahFormatter('goalTargetDisplay');
+            bindRupiahFormatter('goalCurrentDisplay');
+            bindRupiahFormatter('depositAmountDisplay');
+            populateFilterCategories();
+            populateBudgetCategories();
+            updateCategoryOptions();
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    state.db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        state.user = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        state.user = cred.user;
+                    }
+                } else {
+                    state.isOfflineDemo = true;
+                }
+            } catch (err) {
+                state.isOfflineDemo = true;
+            }
+
+            const hasExistingSession = loadLocalSession();
+            if (!hasExistingSession) {
+                state.roomId = generateRoomCode();
+                seedDemoDataIfEmpty();
+                saveLocalSession();
+                const setupOverlay = document.getElementById('roomSetupOverlay');
+                if (setupOverlay) {
+                    setupOverlay.classList.remove('hidden');
+                    setupOverlay.classList.add('flex');
+                }
+            } else {
+                seedDemoDataIfEmpty();
+                if (state.pinCode) {
+                    const pinOverlay = document.getElementById('pinLockOverlay');
+                    const pinTitle = document.getElementById('pinLockFamilyTitle');
+                    if (pinTitle) pinTitle.textContent = `Masukkan 4 digit PIN untuk ${state.familyProfile.name}`;
+                    if (pinOverlay) {
+                        pinOverlay.classList.remove('hidden');
+                        pinOverlay.classList.add('flex');
+                    }
+                }
+            }
+
+            updateRoomAndPinUI();
+            renderFamilyProfileUI();
+            renderMemberUI();
+            renderAll();
+
+            if (!state.isOfflineDemo && state.db && state.user) {
+                await attachFirestoreRoomListeners();
+            }
+
+            const loader = document.getElementById('loadingOverlay');
+            if (loader) {
+                loader.classList.add('opacity-0');
+                setTimeout(() => loader.classList.add('hidden'), 300);
+            }
+        }
 
         window.addEventListener('DOMContentLoaded', () => {
             initApp();
