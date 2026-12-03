@@ -2775,8 +2775,14 @@
                         const cred = await signInWithCustomToken(auth, __initial_auth_token);
                         state.user = cred.user;
                     } else {
-                        const cred = await signInAnonymously(auth);
-                        state.user = cred.user;
+                        try {
+                            const cred = await signInAnonymously(auth);
+                            state.user = cred.user;
+                        } catch (authErr) {
+                            console.warn('Auth anonymous fallback:', authErr.code || authErr.message);
+                            // Tetap izinkan koneksi Firestore langsung dengan ID perangkat lokal
+                            state.user = { uid: 'device_' + (state.roomId || 'guest'), authWarning: authErr.code || authErr.message };
+                        }
                     }
                     state.isOfflineDemo = false;
                 } else {
@@ -2785,6 +2791,7 @@
             } catch (err) {
                 console.error('Firebase init error:', err);
                 state.isOfflineDemo = true;
+                state.cloudErrorDetail = err.code || err.message;
             }
 
             const hasExistingSession = loadLocalSession();
@@ -2820,10 +2827,10 @@
                 await attachFirestoreRoomListeners();
             }
 
-            const loader = document.getElementById('loadingOverlay');
-            if (loader) {
-                loader.classList.add('opacity-0');
-                setTimeout(() => loader.classList.add('hidden'), 300);
+            const loadingOverlay = document.getElementById('loadingOverlay');
+            if (loadingOverlay) {
+                loadingOverlay.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => loadingOverlay.remove(), 300);
             }
         }
 
